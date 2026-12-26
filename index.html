@@ -44,7 +44,7 @@ const all=t=>Object.values(D).filter(x=>x.type===t),classes=()=>all('c').filter(
 const who=s=>s.name||s.code,subj=c=>D[c]?.subject||'',tone=c=>/math/i.test(subj(c))?'M':/english/i.test(subj(c))?'E':'F';
 /* storage: one document per record, private to the signed-in viewer */
 function save(...ids){ids.forEach(i=>dirty.add(i));flush()}
-const clean=o=>JSON.parse(JSON.stringify(o,(k,v)=>k==='hist'&&Array.isArray(v)?v.map(e=>Array.isArray(e)?e.join('|'):e):v));
+const clean=o=>JSON.parse(JSON.stringify(o,(k,v)=>(k==='hist'||k==='terms')&&Array.isArray(v)?v.map(e=>Array.isArray(e)?e.join('|'):e):v));
 const fail=e=>{$('#save').innerHTML='<span class="tag bad">A change was not saved ('+esc(e.code||e.message)+'). Download a backup.</span>'};
 function flush(){if(!col)return;dirty.forEach(id=>{try{(D[id]?col.doc(id).set(clean(D[id])):col.doc(id).delete()).catch(fail)}catch(e){fail(e)}});dirty.clear()}
 addEventListener('beforeunload',e=>{if(dirty.size||busy)e.preventDefault()});
@@ -302,8 +302,8 @@ A.signout=()=>{modal('<p>Sign out? Do this only after the status says Synced.</p
   try{await db.enablePersistence({synchronizeTabs:true})}catch(e){offline=false}
   let stop;firebase.auth().onAuthStateChanged(u=>{if(stop)stop();if(!u){ready=false;$('#save').textContent='Signed out';return login()}
    col=db.collection('users').doc(u.uid).collection('records');$('#v').innerHTML='<p>Loading. A new device must be online the first time.</p>';
-   stop=col.onSnapshot({includeMetadataChanges:true},snap=>{let changed=false;snap.docChanges().forEach(c=>{const id=c.doc.id;if(!c.doc.metadata.hasPendingWrites&&ready&&JSON.stringify(D[id])!==JSON.stringify(c.doc.data())){undo=[]}
-      if(c.type==='removed')delete D[id];else D[id]=c.doc.data();changed=true});
+   stop=col.onSnapshot({includeMetadataChanges:true},snap=>{let changed=false;snap.docChanges().forEach(c=>{const id=c.doc.id,v=c.doc.data();if(id==='meta'&&v.terms)v.terms=v.terms.map(e=>typeof e==='string'?e.split('|'):e);if(!c.doc.metadata.hasPendingWrites&&ready&&JSON.stringify(D[id])!==JSON.stringify(v)){undo=[]}
+      if(c.type==='removed')delete D[id];else D[id]=v;changed=true});
      D.meta={...META,id:'meta',...D.meta};const m=snap.metadata,first=!ready&&(!m.fromCache||!snap.empty);if(first)ready=true;
      $('#save').textContent=(offline?'':'Offline storage unavailable in this browser. ')+(m.hasPendingWrites?'Saved on this device, waiting to sync':m.fromCache?'Offline copy':'Synced '+new Date().toLocaleTimeString('en-GB'));
      if((first||changed)&&ready&&!$('#dlg').open&&!document.activeElement?.matches('#v input,#v textarea,#v select'))render()},fail)})}
